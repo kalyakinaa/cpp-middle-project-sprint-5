@@ -2,7 +2,6 @@
 #include "geometry.hpp"
 
 #include <matplot/matplot.h>
-#include <print>
 
 namespace geometry::visualization {
 
@@ -10,8 +9,7 @@ template <class... Ts>
 struct Multilambda : Ts... {
     using Ts::operator()...;
 };
-auto DrawConfig()
-{
+auto DrawConfig() {
     using namespace geometry;
     using namespace matplot;
 
@@ -30,42 +28,44 @@ auto DrawConfig()
 void Draw(std::span<geometry::Shape> shapes) {
     using namespace geometry;
     using namespace matplot;
-    const auto& fh = DrawConfig();
+    const auto &fh = DrawConfig();
     for (const auto &[index, shape] : std::ranges::views::enumerate(shapes)) {
-        /**
-         * @brief Для каждой фигуры примените `std::visit` с помощью мульти-лямбдs (Multilambda),
-         *    которая обрабатывает каждый возможный тип фигуры отдельно.
-         *    Внутри каждой лямбды:
-         *    - Вызовите метод `.Lines()` у фигуры — он возвращает структуру с двумя векторами:
-         *      `.x` и `.y`, содержащими координаты точек для отрисовки.
-         *    - Передайте эти координаты в функцию `plot(lines.x, lines.y)`.
-         *    - Настройте внешний вид линии: установите толщину `.line_width(2)` и задайте цвет `.color()`:
-         *        • Line      → "yellow"
-         *        • Triangle  → "blue"
-         *        • Rectangle → "green"
-         *        • RegularPolygon → "magenta"
-         *        • Circle    → "red"
-         *        • Polygon   → "cyan"
-         * 
-         */
+        std::visit(
+            [&](auto &&s) {
+                const auto lines = s.Lines();
+                auto plt = plot(lines.x, lines.y);
+                plt->line_width(2);
+                using T = std::decay_t<decltype(s)>;
+                if constexpr (std::is_same_v<T, Line>)
+                    plt->color("yellow");
+                else if constexpr (std::is_same_v<T, Triangle>)
+                    plt->color("blue");
+                else if constexpr (std::is_same_v<T, Rectangle>)
+                    plt->color("green");
+                else if constexpr (std::is_same_v<T, RegularPolygon>)
+                    plt->color("magenta");
+                else if constexpr (std::is_same_v<T, Circle>)
+                    plt->color("red");
+                else if constexpr (std::is_same_v<T, Polygon>)
+                    plt->color("cyan");
+            },
+            shape);
 
-        //ваш код тут
-        // Add shape number
-        const auto center = shape.visit([](auto &&s) { return s.Center(); });
+        const auto center = std::visit([](auto &&s) { return s.Center(); }, shape);
         auto t = text(center.x, center.y, std::to_string(index));
         t->font_size(14);
         t->color("black");
     }
+    // fh->show();
 
-    // Display plot
-    fh->show();
+    fh->save("shapes_plot.png");
 }
 
 void Draw(std::span<const geometry::triangulation::DelaunayTriangle> triangles) {
     using namespace geometry;
     using namespace matplot;
-    
-    const auto& fh = DrawConfig();
+
+    const auto &fh = DrawConfig();
 
     for (const auto &[index, d_triangle] : std::ranges::views::enumerate(triangles)) {
         const geometry::Triangle tri{d_triangle.a, d_triangle.b, d_triangle.c};
@@ -80,7 +80,9 @@ void Draw(std::span<const geometry::triangulation::DelaunayTriangle> triangles) 
     }
 
     // Display plot
-    fh->show();
+    // fh->show();
+
+    fh->save("triangles_plot.png");
 }
 
 }  // namespace geometry::visualization

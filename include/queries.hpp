@@ -1,6 +1,7 @@
 #pragma once
 #include "geometry.hpp"
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <variant>
 
@@ -14,9 +15,9 @@ struct Multilambda : Ts... {
 struct DistanceVisitor {
     Point2D point;
 
-    explicit DistanceVisitor(const Point2D &p) : point(p) {}
+    explicit DistanceVisitor(const Point2D &p) noexcept : point(p) {}
 
-    double operator()(const Line &line) const {
+    [[nodiscard]] double operator()(const Line &line) const noexcept {
         Point2D line_vec = line.end - line.start;
         Point2D point_vec = point - line.start;
 
@@ -31,7 +32,7 @@ struct DistanceVisitor {
         return point.DistanceTo(projection);
     }
 
-    double operator()(const Triangle &triangle) const {
+    [[nodiscard]] double operator()(const Triangle &triangle) const noexcept {
         auto vertices = triangle.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -43,7 +44,7 @@ struct DistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const Rectangle &rect) const {
+    [[nodiscard]] double operator()(const Rectangle &rect) const noexcept {
         auto vertices = rect.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -55,7 +56,7 @@ struct DistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const RegularPolygon &polygon) const {
+    [[nodiscard]] double operator()(const RegularPolygon &polygon) const noexcept {
         auto vertices = polygon.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -67,12 +68,12 @@ struct DistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const Circle &circle) const {
+    [[nodiscard]] double operator()(const Circle &circle) const noexcept {
         double center_distance = point.DistanceTo(circle.center_p);
         return std::max(0.0, center_distance - circle.radius);
     }
 
-    double operator()(const Polygon &polygon) const {
+    [[nodiscard]] double operator()(const Polygon &polygon) const noexcept {
         double min_distance = std::numeric_limits<double>::max();
         for (const auto &p : polygon.Vertices()) {
             min_distance = std::min(min_distance, point.DistanceTo(p));
@@ -84,9 +85,9 @@ struct DistanceVisitor {
 struct PointToShapeDistanceVisitor {
     Point2D point;
 
-    explicit PointToShapeDistanceVisitor(const Point2D &p) : point(p) {}
+    explicit PointToShapeDistanceVisitor(const Point2D &p) noexcept : point(p) {}
 
-    double operator()(const Line &line) const {
+    [[nodiscard]] double operator()(const Line &line) const noexcept {
         Point2D line_vec = line.end - line.start;
         Point2D point_vec = point - line.start;
 
@@ -101,7 +102,7 @@ struct PointToShapeDistanceVisitor {
         return point.DistanceTo(projection);
     }
 
-    double operator()(const Triangle &triangle) const {
+    [[nodiscard]] double operator()(const Triangle &triangle) const noexcept {
         auto vertices = triangle.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -113,7 +114,7 @@ struct PointToShapeDistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const Rectangle &rect) const {
+    [[nodiscard]] double operator()(const Rectangle &rect) const noexcept {
         auto vertices = rect.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -125,7 +126,7 @@ struct PointToShapeDistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const RegularPolygon &polygon) const {
+    [[nodiscard]] double operator()(const RegularPolygon &polygon) const noexcept {
         auto vertices = polygon.Vertices();
         double min_distance = std::numeric_limits<double>::max();
 
@@ -137,15 +138,20 @@ struct PointToShapeDistanceVisitor {
         return min_distance;
     }
 
-    double operator()(const Circle &circle) const {
+    [[nodiscard]] double operator()(const Circle &circle) const noexcept {
         double center_distance = point.DistanceTo(circle.center_p);
         return std::max(0.0, center_distance - circle.radius);
     }
 
-    double operator()(const Polygon &polygon) const {
+    [[nodiscard]] double operator()(const Polygon &polygon) const noexcept {
+        auto vertices = polygon.Vertices();
+        if (vertices.empty())
+            return std::numeric_limits<double>::max();
+
         double min_distance = std::numeric_limits<double>::max();
-        for (const auto &p : polygon.Vertices()) {
-            min_distance = std::min(min_distance, point.DistanceTo(p));
+        for (size_t i = 0; i < vertices.size(); ++i) {
+            Line edge{vertices[i], vertices[(i + 1) % vertices.size()]};
+            min_distance = std::min(min_distance, (*this)(edge));
         }
         return min_distance;
     }
@@ -154,9 +160,9 @@ struct PointToShapeDistanceVisitor {
 struct PointInShapeVisitor {
     Point2D point;
 
-    explicit PointInShapeVisitor(const Point2D &p) : point(p) {}
+    explicit PointInShapeVisitor(const Point2D &p) noexcept : point(p) {}
 
-    bool operator()(const Line &line) const {
+    [[nodiscard]] bool operator()(const Line &line) const noexcept {
         Point2D line_vec = line.end - line.start;
         Point2D point_vec = point - line.start;
 
@@ -171,7 +177,7 @@ struct PointInShapeVisitor {
         return dot >= 0 && dot <= line_length_sq;
     }
 
-    bool operator()(const Triangle &triangle) const {
+    [[nodiscard]] bool operator()(const Triangle &triangle) const noexcept {
         Point2D a = triangle.a;
         Point2D b = triangle.b;
         Point2D c = triangle.c;
@@ -186,20 +192,23 @@ struct PointInShapeVisitor {
         return !(has_neg && has_pos);
     }
 
-    bool operator()(const Rectangle &rect) const {
+    [[nodiscard]] bool operator()(const Rectangle &rect) const noexcept {
         return point.x >= rect.bottom_left.x && point.x <= rect.bottom_left.x + rect.width &&
                point.y >= rect.bottom_left.y && point.y <= rect.bottom_left.y + rect.height;
     }
 
-    bool operator()(const RegularPolygon &polygon) const {
+    [[nodiscard]] bool operator()(const RegularPolygon &polygon) const noexcept {
         std::vector<Point2D> vertices = polygon.Vertices();
         return point_in_polygon_ray_casting(point, vertices);
     }
 
-    bool operator()(const Circle &circle) const { return point.DistanceTo(circle.center_p) <= circle.radius; }
+    [[nodiscard]] bool operator()(const Circle &circle) const noexcept {
+        return point.DistanceTo(circle.center_p) <= circle.radius;
+    }
 
 private:
-    bool point_in_polygon_ray_casting(const Point2D &p, const std::vector<Point2D> &vertices) const {
+    [[nodiscard]] bool point_in_polygon_ray_casting(const Point2D &p,
+                                                    const std::vector<Point2D> &vertices) const noexcept {
         int intersections = 0;
         size_t n = vertices.size();
 
@@ -217,56 +226,41 @@ private:
 };
 
 struct ShapeToShapeDistanceVisitor {
-    std::optional<double> operator()(const Circle &c1, const Circle &c2) const {
+    [[nodiscard]] std::optional<double> operator()(const Circle &c1, const Circle &c2) const noexcept {
         double centerDistance = c1.center_p.DistanceTo(c2.center_p);
         return std::max(0.0, centerDistance - c1.radius - c2.radius);
     }
 
-    std::optional<double> operator()(const Line &l1, const Line &l2) const {
+    [[nodiscard]] std::optional<double> operator()(const Line &l1, const Line &l2) const noexcept {
         std::vector<double> distances = {queries::DistanceVisitor{l1.start}(l2), queries::DistanceVisitor{l1.end}(l2),
                                          queries::DistanceVisitor{l2.start}(l1), queries::DistanceVisitor{l2.end}(l1)};
         return *std::ranges::min_element(distances);
     }
 
-    // fallback for all unsupported combinations
     template <typename T, typename U>
-    std::optional<double> operator()(const T &, const U &) const {
+    [[nodiscard]] std::optional<double> operator()(const T &, const U &) const noexcept {
         return std::nullopt;
     }
 };
 
-
-/*
-* Функции-помощники
-*/
-inline double DistanceToPoint(const Shape &shape, const Point2D &point) {
-
-    /* ваш код с PointToShapeDistanceVisitor здесь*/
-    return 0.0;
+[[nodiscard]] inline double DistanceToPoint(const Shape &shape, const Point2D &point) noexcept {
+    return std::visit(PointToShapeDistanceVisitor{point}, shape);
 }
 
-inline BoundingBox GetBoundBox(const Shape &shape) {
-
-    /* ваш код с использованием метода BoundBox() здесь */
-    return {};
+[[nodiscard]] inline BoundingBox GetBoundBox(const Shape &shape) noexcept {
+    return std::visit([](auto &&s) noexcept { return s.BoundBox(); }, shape);
 }
 
-inline double GetHeight(const Shape &shape) {
-
-    /* ваш код с использованием метода Height() здесь */
-    return 0.0;
+[[nodiscard]] inline double GetHeight(const Shape &shape) noexcept {
+    return std::visit([](auto &&s) noexcept { return s.Height(); }, shape);
 }
 
-inline bool BoundingBoxesOverlap(const Shape &shape1, const Shape &shape2) {
-   BoundingBox bb1 = GetBoundBox(shape1);
-    BoundingBox bb2 = GetBoundBox(shape2);
-    return bb1.Overlaps(bb2);
+[[nodiscard]] inline bool BoundingBoxesOverlap(const Shape &shape1, const Shape &shape2) noexcept {
+    return GetBoundBox(shape1).Overlaps(GetBoundBox(shape2));
 }
 
-std::optional<double> DistanceBetweenShapes(const Shape &shape1, const Shape &shape2) {
-
-    /* ваш код с ShapeToShapeDistanceVisitor здесь*/
-    return std::nullopt;
+[[nodiscard]] inline std::optional<double> DistanceBetweenShapes(const Shape &shape1, const Shape &shape2) noexcept {
+    return std::visit(ShapeToShapeDistanceVisitor{}, shape1, shape2);
 }
 
 }  // namespace geometry::queries
